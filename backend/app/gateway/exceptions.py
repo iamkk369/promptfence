@@ -1,0 +1,34 @@
+class GatewayError(Exception):
+    """Base class for gateway errors exposed as safe API errors."""
+
+
+class InvalidToolRequestError(GatewayError):
+    """Malformed tool invocation or binding failure."""
+
+
+class UnknownToolError(GatewayError):
+    """Unknown tool identifier."""
+
+
+class ApprovalError(GatewayError):
+    """Base class for approval workflow errors."""
+
+
+class ApprovalNotFoundError(ApprovalError):
+    pass
+
+
+class ApprovalStateError(ApprovalError):
+    pass
+
+
+class ApprovalExpiredError(ApprovalError):
+    pass
+
+
+class ApprovalBindingError(ApprovalError):
+    pass
+
+
+class ExecutionFailedError(ApprovalError):
+    pass
