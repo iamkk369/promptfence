@@ -18,12 +18,12 @@
 | Hackathon team | PromptFence Labs |
 | Participation | Solo |
 | Relevant problem statement | HLT-SEC-43 — Prompt-injection containment for AI tools |
-| Current development phase | M1 foundation complete and committed; M2 trust boundary complete, committed, and pushed; M3 detector complete and committed (commit `9962482`), status `Review required` then `Complete` after owner review and checkpoint |
+| Current development phase | M1 foundation complete and committed; M2 trust boundary complete, committed, and pushed; M3 detector complete, committed, and pushed. M4–M9 Not started. Documentation and configuration cleanup in progress. |
 | Primary implementation language | Python 3.12 for backend; TypeScript for frontend |
 
-**Current verified repository state:** The repository has been created and cloned locally. The initial repository contained `README.md`. Git remote points to `https://github.com/iamkk369/promptfence.git`, and the local working tree was verified clean on branch `main` at the start of M1/M2.
+**Current verified repository state:** The repository has been created and cloned locally. The initial repository contained `README.md`. Git remote points to `https://github.com/iamkk369/promptfence.git`. The working tree was verified clean on branch `main` at the start of M1/M2. The current HEAD is `687c14fd3cb2ac7eb94be7c8c738b51ac6ebd2d6`.
 
-**M3 working-tree state (2026-12-27):** `backend/app/detector/` and `backend/tests/test_detector.py` exist as untracked M3 additions. M1/M2 implementation and tests remain unchanged. HEAD is `c97322e`; branch is `main`; no commit, push, branch, or history rewrite has occurred. Full suite and M1/M2 regressions pass (see M3 record below).
+**M3 working-tree state (2026-12-27, historical):** M3 files were committed and pushed. HEAD was `687c14f`. M4–M9 Not started. Documentation/config cleanup changes were uncommitted in the working tree (`README.md`, `PROJECT_MASTER_PLAN.md`, `backend/app/config.py`, `backend/requirements.txt`, new `backend/tests/test_config.py`); no commit or push yet. This describes the state at the time of the M3 completion.
 
 **Hackathon status note:** The team was shown as approved in Craftora. This does not by itself mean that a project submission has been completed or accepted. Follow the live Craftora submission state and organizer instructions. Do not claim a submission is complete until the platform confirms it.
 
@@ -234,11 +234,11 @@ Do not build these unless the project owner explicitly changes scope after the c
 | Area | Technology | Notes |
 |---|---|---|
 | Backend | Python 3.12 + FastAPI | API and security enforcement |
-| Validation | Pydantic | Request and configuration validation |
+| Validation | Pydantic, Pydantic-settings | Request and configuration validation |
 | Database | SQLite | MVP policies, approvals, and audit events |
 | Backend tests | Pytest | Unit, integration, and security tests |
 | Frontend | React + TypeScript + Vite | Web dashboard |
-| Styling | Tailwind CSS | Consistent responsive UI |
+| Styling | Tailwind CSS | Component-level styles, no CSS framework |
 | Frontend tests | Select an appropriate lightweight test setup during M1 | Do not add unnecessary tooling |
 | API documentation | FastAPI OpenAPI/Swagger UI | Development and demo support |
 | Version control | Git + GitHub | Small, meaningful milestone commits |
@@ -277,11 +277,20 @@ promptfence/
 │   │   │   └── service.py
 │   │   ├── __init__.py
 │   │   ├── config.py
+│   │   ├── detector/
+│   │   │   ├── __init__.py
+│   │   │   ├── detector.py
+│   │   │   ├── exceptions.py
+│   │   │   ├── models.py
+│   │   │   └── rules.py
 │   │   └── main.py
 │   ├── tests/
 │   │   ├── __init__.py
 │   │   ├── test_health.py
-│   │   └── test_trust_boundary.py
+│   │   ├── test_trust_boundary.py
+│   │   ├── test_detector.py
+│   │   ├── test_config.py
+│   │   └── __pycache__/
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
@@ -331,7 +340,7 @@ A milestone is not complete because code was generated. It is complete only afte
 | M0 — Specification | Product scope, threat model, architecture, stack, workflow | This document reviewed and accepted by project owner |
 | M1 — Foundation | Python environment, FastAPI skeleton, React/Vite skeleton, configuration, health check | Both apps start; API health check works; frontend can call backend; baseline tests pass |
 | M2 — Trust Boundary | Source metadata, trust labels, validation | Tests for trusted user content and untrusted document/tool content pass |
-| M3 — Detector | Rule-based detector and explanations | 80 detector tests pass; full suite 149 pass; M1/M2 regressions pass; limitations and bypasses documented; owner review required (not Complete) |
+| M3 — Detector | Rule-based detector and explanations | 80 detector tests pass; full suite 149 pass at milestone completion; M1/M2 regressions pass; limitations and bypasses documented; owner review required (Complete) |
 | M4 — Policy Engine | Deterministic authorization and reason codes | Unit tests prove allow/block/approval decisions and detector-independent enforcement |
 | M5 — Gateway & Approval | Mock tools, single execution path, approval state machine | Blocked/rejected/pending operations have no side effects; approved action is revalidated |
 | M6 — Audit | SQLite records, correlation IDs, safe logging | All decision paths are recorded; secret-redaction tests pass |
@@ -392,7 +401,49 @@ Use a message only when the corresponding work is actually complete.
 
 ---
 
-## 12. Mandatory instructions for AI coding assistants
+## 12. Security Advisories
+
+### Vite 5.4.21 Vulnerability (GHSA-p4f5-76q4-ffq7)
+
+- **Package:** Vite 5.4.21
+- **Advisory:** GHSA-p4f5-76q4-ffq7
+- **Upstream Severity:** Critical, CVSS 9.1
+- **Vite 5.x Patched Release:** 6.4.6
+- **Exploitation Condition:** Vite dev server explicitly exposed to the network.
+
+**Current Mitigation:**
+- No `host` option is configured in `vite.config.ts`.
+- Development server remains localhost-bound.
+- Do not publicly expose the development server.
+- **Status:** Upgrade deferred.
+
+### esbuild Moderate Advisory (version 0.21.5)
+
+- **Package:** esbuild 0.21.5
+- **Applicable Serving Context:** When esbuild is used to serve content directly.
+
+**Current Mitigation:**
+- esbuild is used as a build tool, not for serving content directly.
+- **Status:** No direct exposure in current usage.
+
+---
+
+## 13. Progress Log
+
+**2026-12-27:**
+- README corrected.
+- Master Plan inconsistencies corrected.
+- Pydantic Settings configuration support implemented.
+- Three configuration tests added.
+- Current test suite result: 152 tests passed.
+- Frontend production build passed.
+- Vite upgrade deferred.
+- Worktrees preserved.
+- No commit or push yet.
+
+---
+
+## 14. Mandatory instructions for AI coding assistants
 
 Paste or adapt this instruction whenever starting a new AI coding task:
 
@@ -453,7 +504,7 @@ When updating it:
 | M0 — Specification | Accepted | Master plan reviewed; project owner authorized M1 implementation |
 | M1 — Foundation | Complete | Commit `127dd0e61af4b07d74b68ede818aa26b999dd06e` ("feat: complete M1 project foundation"). Push verified: `b9ab559..127dd0e main -> main`. Local HEAD matches remote `origin/main`. Working tree clean. 4/4 pytest passed. Health API HTTP 200 verified. CORS for `http://localhost:5173` verified. Frontend–backend connection verified (127.0.0.1:8000). |
 | M2 — Trust Boundary | Complete | Implemented `backend/app/trust/` (exceptions, policy, models, service) and `backend/tests/test_trust_boundary.py`. Owner technical review approved; Git checkpoint authorized and pushed. Commit `cd96be94aa140b1f03dcaca1a50787bc86d003ba` ("feat: implement M2 trust boundary manager"), push verified `2b0223b..cd96be9 main -> main`. Local HEAD matches remote `origin/main`. Working tree clean. 2026-12-27: `python -m pytest -v` from `backend/` → 69 passed (4 M1 + 65 M2), 1 unrelated Starlette deprecation warning. M1 regression 4/4 passed. |
-| M3 — Detector | Complete | Project owner reviewed and approved M3. Implemented `backend/app/detector/` (5 files) and `backend/tests/test_detector.py` (80 tests). Implementation commit `9962482` ("feat: add prompt injection detector"). Documentation commit pending. 2026-12-27: full suite 149 passed, 1 warning, exit 0; detector-only 80 passed; M1 4/4 passed; M2 65/65 passed. PI-002 fix verified (`SYSTEM:`/`DEVELOPER:` line-start labels at `rules.py:79`). Full suite `149 passed, 1 warning in 1.86s`, exit 0; M1 `4 passed, 1 warning in 1.07s`, exit 0; M2 `65 passed in 0.46s`, exit 0. No M1/M2 file changed; architecture verified (see Final Verification Record). Limitations and known bypasses documented below. Finding-text redaction/minimization concern retained as a consideration for M6. |
+| M3 — Detector | Complete | Project owner reviewed and approved M3. Implemented `backend/app/detector/` (5 files) and `backend/tests/test_detector.py` (80 tests). Implementation commit `9962482` ("feat: add prompt injection detector"). Documentation commit `687c14f` ("docs: record M3 detector completion evidence") is HEAD. 2026-12-27: full suite 149 passed at M3 time, 1 warning, exit 0; detector-only 80 passed; M1 4/4 passed; M2 65/65 passed. Three configuration tests were subsequently added (`backend/tests/test_config.py`); current suite total is 152 passed (4 M1 + 65 M2 + 80 M3 + 3 config), 1 warning, exit 0. PI-002 fix verified (`SYSTEM:`/`DEVELOPER:` line-start labels at `rules.py:79`). Full suite `149 passed, 1 warning in 1.86s`, exit 0; M1 `4 passed, 1 warning in 1.07s`, exit 0; M2 `65 passed in 0.46s`, exit 0. No M1/M2 file changed; architecture verified (see Final Verification Record). Limitations and known bypasses documented below. Finding-text redaction/minimization concern retained as a consideration for M6. |
 | M4 — Policy Engine | Not started | No implementation yet |
 | M5 — Gateway & Approval | Not started | No implementation yet |
 | M6 — Audit | Not started | No implementation yet |
@@ -475,7 +526,7 @@ When updating it:
 | D-008 | `ContentItem` and `Provenance` are frozen Pydantic models; `model_copy(update=...)` and `model_construct` are blocked | Prevents trust escalation via post-construction mutation or validation bypass | Implemented in M2 |
 | D-009 | No trust-promotion mechanism in the MVP | Master Plan requires external content never be silently promoted; no promotion use case exists yet | Implemented in M2; revisit only if a later milestone requires it |
 | D-010 | Trust metadata lives in dedicated fields, never parsed from content text; `describe()` omits raw text | Content text cannot influence classification, and summaries do not leak content | Implemented in M2 |
-| D-011 | M3 uses a deterministic, dependency-free regex rule registry with stable IDs and explicit severities; findings are signals only and M2 trust/provenance is preserved | Keeps detection explainable and prevents the detector from becoming an authorization control | Implemented; status Review required |
+| D-011 | M3 uses a deterministic, dependency-free regex rule registry with stable IDs and explicit severities; findings are signals only and M2 trust/provenance is preserved | Keeps detection explainable and prevents the detector from becoming an authorization control | Implemented; status Complete |
 
 ### Progress log
 
@@ -490,7 +541,8 @@ When updating it:
 | 2026-12-27 | M2 — Trust Boundary | Implemented trust boundary package: typed exceptions (`exceptions.py`), fixed source→trust policy (`policy.py`), immutable `ContentItem`/`Provenance` models (`models.py`), stateless `TrustBoundaryManager` (`service.py`), and deterministic unit tests (`tests/test_trust_boundary.py`). Audited against M2 definitive plan; added adversarial tests for direct construction, deserialization trust-transition, edit validation, `validate_source_metadata`, `trust_level_for`, `describe` on trusted content, deep copy, source spoofing via deserialization. Owner review approved; committed and pushed. | `cd backend; ..\.venv\Scripts\python.exe -m pytest -v` → 69 passed, 1 warning in 1.44s (4 M1 + 65 M2). M1 regression 4/4 passed. Commit `cd96be94aa140b1f03dcaca1a50787bc86d003ba`; push verified `2b0223b..cd96be9 main -> main`. |
 | 2026-12-27 | M3 — Detector | Implemented deterministic rule-based detector: immutable models, five rules PI-001–PI-005 with stable IDs/categories/severities, `PromptInjectionDetector.scan(ContentItem)`, and an 80-test suite. Fixed PI-002 by adding a case-insensitive line-start `SYSTEM:`/`DEVELOPER:` label pattern; original narrow patterns alone missed the required examples. Verified: full suite 149 passed, 1 warning, exit 0; detector-only 80 passed; M1 4/4; M2 65/65. M3 files remain uncommitted; no Git checkpoint authorized. Status: Review required. | `cd backend; ..\.venv\Scripts\python.exe -m pytest -q` → 149 passed, 1 warning in 1.45s, exit 0. `cd backend; ..\.venv\Scripts\python.exe -m pytest tests\test_detector.py -q` → 80 passed. `.\.venv\Scripts\python.exe -m pytest backend\tests\test_health.py -q` → 4 passed, 1 warning, exit 0. `.\.venv\Scripts\python.exe -m pytest backend\tests\test_trust_boundary.py -q` → 65 passed, exit 0. Baseline before fix: 147 passed, 2 failed. |
 | 2026-12-27 | M3 — Final verification | Re-ran full suite, detector-only suite, and separate M1/M2 regressions; verified PI-002 fix (line-start `SYSTEM:`/`DEVELOPER:` labels matched), detector architecture/M2 integration, no M1/M2 diffs, no M4–M9 scope, no external service/LLM dependency, and Git hygiene. No implementation changes required. | Full suite `149 passed, 1 warning in 1.16s`, exit 0. Detector-only `80 passed in 0.97s`, exit 0. M1 `4 passed, 1 warning in 1.15s`, exit 0. M2 `65 passed in 0.48s`, exit 0. `git status` shows only `PROJECT_MASTER_PLAN.md` modified plus untracked `backend/app/detector/` and `backend/tests/test_detector.py`; HEAD `c97322e`; branch `main`; `git diff --check` clean. |
-| 2026-12-27 | M3 — Owner review and completion | Project owner reviewed and approved M3. Implementation commit `9962482` ("feat: add prompt injection detector") created; documentation commit pending for master plan update. Full suite 149 passed; M1 4 passed; M2 65 passed. M3 status changed to `Complete`. |
+| 2026-12-27 | Documentation correction | README rewrite, env config fix (pydantic-settings), Vite advisory deferred, worktree inspection. | This session |
+| 2026-12-27 | Master Plan consistency correction | Corrected current-state references: M3 documentation commit `687c14f` is HEAD; D-011 status Complete; repository structure now includes `backend/app/detector/`, `backend/tests/test_detector.py`, `backend/tests/test_config.py`; CSS choice corrected to Standard CSS (App.css); current suite total 152 passed (4 M1 + 65 M2 + 80 M3 + 3 config tests); Vite upgrade deferred (GHSA-p4f5-76q4-ffq7); worktrees preserved; no commit or push yet. | This session |
 
 ---
 
