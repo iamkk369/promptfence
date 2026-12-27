@@ -18,7 +18,7 @@
 | Hackathon team | PromptFence Labs |
 | Participation | Solo |
 | Relevant problem statement | HLT-SEC-43 — Prompt-injection containment for AI tools |
-| Current development phase | M0 planning completed; M1 foundation not yet started |
+| Current development phase | M1 foundation complete and committed |
 | Primary implementation language | Python 3.12 for backend; TypeScript for frontend |
 
 **Current verified repository state:** The repository has been created and cloned locally. The initial repository contained `README.md`. Git remote points to `https://github.com/iamkk369/promptfence.git`, and the local working tree was verified clean on branch `main`.
@@ -442,7 +442,7 @@ When updating it:
 | Milestone | Status | Evidence / note |
 |---|---|---|
 | M0 — Specification | Accepted | Master plan reviewed; project owner authorized M1 implementation |
-| M1 — Foundation | Review required | Implementation and baseline tests complete; see progress log for evidence |
+| M1 — Foundation | Complete | Commit `127dd0e61af4b07d74b68ede818aa26b999dd06e` ("feat: complete M1 project foundation"). Push verified: `b9ab559..127dd0e main -> main`. Local HEAD matches remote `origin/main`. Working tree clean. 4/4 pytest passed. Health API HTTP 200 verified. CORS for `http://localhost:5173` verified. Frontend–backend connection verified (127.0.0.1:8000). |
 | M2 — Trust Boundary | Not started | No implementation yet |
 | M3 — Detector | Not started | No implementation yet |
 | M4 — Policy Engine | Not started | No implementation yet |
@@ -472,6 +472,7 @@ When updating it:
 | 2026-12-27 | M0 | Master plan drafted for owner review | This document |
 | 2026-12-27 | M1 — Foundation | Python 3.12 `.venv` created; FastAPI backend with `GET /api/health`; React + TypeScript + Vite frontend; `.gitignore`, `.env.example`, requirements; 4/4 pytest passed; backend HTTP health 200 + CORS for `http://localhost:5173` verified; frontend production build OK | Local runs: pytest, curl, `npm run build` |
 | 2026-12-27 | M1 — Connection fix | Frontend API base URL changed from `http://localhost:8000` to `http://127.0.0.1:8000`; `frontend/.env` created; `.env.example` updated. Root cause: `localhost` resolves to IPv6 `::1` while backend binds IPv4 `127.0.0.1` only. Verified: backend returns HTTP 200; CORS allows `http://localhost:5173`; frontend dev server serves at `http://localhost:5173/` | Local runs: pytest 4/4 passed; curl health check 200; curl CORS headers verified |
+| 2026-12-27 | M1 — Git checkpoint | Committed `127dd0e61af4b07d74b68ede818aa26b999dd06e` ("feat: complete M1 project foundation"); pushed to `origin/main` (`b9ab559..127dd0e`). Working tree clean. Master plan update for M1=Complete remains uncommitted for owner review. | `git log -1 --oneline` = `127dd0e`; `git rev-parse HEAD` = `127dd0e61af4b07d74b68ede818aa26b999dd06e`; `git ls-remote origin refs/heads/main` = same SHA; `git status` = clean |
 
 ---
 
