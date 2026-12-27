@@ -18,10 +18,12 @@
 | Hackathon team | PromptFence Labs |
 | Participation | Solo |
 | Relevant problem statement | HLT-SEC-43 — Prompt-injection containment for AI tools |
-| Current development phase | M1 foundation complete and committed; M2 trust boundary complete, committed, and pushed |
+| Current development phase | M1 foundation complete and committed; M2 trust boundary complete, committed, and pushed; M3 detector implemented with 149/149 tests passing, status `Review required` pending owner review (M3 files uncommitted) |
 | Primary implementation language | Python 3.12 for backend; TypeScript for frontend |
 
-**Current verified repository state:** The repository has been created and cloned locally. The initial repository contained `README.md`. Git remote points to `https://github.com/iamkk369/promptfence.git`, and the local working tree was verified clean on branch `main`.
+**Current verified repository state:** The repository has been created and cloned locally. The initial repository contained `README.md`. Git remote points to `https://github.com/iamkk369/promptfence.git`, and the local working tree was verified clean on branch `main` at the start of M1/M2.
+
+**M3 working-tree state (2026-12-27):** `backend/app/detector/` and `backend/tests/test_detector.py` exist as untracked M3 additions. M1/M2 implementation and tests remain unchanged. HEAD is `c97322e`; branch is `main`; no commit, push, branch, or history rewrite has occurred. Full suite and M1/M2 regressions pass (see M3 record below).
 
 **Hackathon status note:** The team was shown as approved in Craftora. This does not by itself mean that a project submission has been completed or accepted. Follow the live Craftora submission state and organizer instructions. Do not claim a submission is complete until the platform confirms it.
 
@@ -329,7 +331,7 @@ A milestone is not complete because code was generated. It is complete only afte
 | M0 — Specification | Product scope, threat model, architecture, stack, workflow | This document reviewed and accepted by project owner |
 | M1 — Foundation | Python environment, FastAPI skeleton, React/Vite skeleton, configuration, health check | Both apps start; API health check works; frontend can call backend; baseline tests pass |
 | M2 — Trust Boundary | Source metadata, trust labels, validation | Tests for trusted user content and untrusted document/tool content pass |
-| M3 — Detector | Rule-based detector and explanations | Adversarial and benign detector tests pass; limitations documented |
+| M3 — Detector | Rule-based detector and explanations | 80 detector tests pass; full suite 149 pass; M1/M2 regressions pass; limitations and bypasses documented; owner review required (not Complete) |
 | M4 — Policy Engine | Deterministic authorization and reason codes | Unit tests prove allow/block/approval decisions and detector-independent enforcement |
 | M5 — Gateway & Approval | Mock tools, single execution path, approval state machine | Blocked/rejected/pending operations have no side effects; approved action is revalidated |
 | M6 — Audit | SQLite records, correlation IDs, safe logging | All decision paths are recorded; secret-redaction tests pass |
@@ -451,7 +453,7 @@ When updating it:
 | M0 — Specification | Accepted | Master plan reviewed; project owner authorized M1 implementation |
 | M1 — Foundation | Complete | Commit `127dd0e61af4b07d74b68ede818aa26b999dd06e` ("feat: complete M1 project foundation"). Push verified: `b9ab559..127dd0e main -> main`. Local HEAD matches remote `origin/main`. Working tree clean. 4/4 pytest passed. Health API HTTP 200 verified. CORS for `http://localhost:5173` verified. Frontend–backend connection verified (127.0.0.1:8000). |
 | M2 — Trust Boundary | Complete | Implemented `backend/app/trust/` (exceptions, policy, models, service) and `backend/tests/test_trust_boundary.py`. Owner technical review approved; Git checkpoint authorized and pushed. Commit `cd96be94aa140b1f03dcaca1a50787bc86d003ba` ("feat: implement M2 trust boundary manager"), push verified `2b0223b..cd96be9 main -> main`. Local HEAD matches remote `origin/main`. Working tree clean. 2026-12-27: `python -m pytest -v` from `backend/` → 69 passed (4 M1 + 65 M2), 1 unrelated Starlette deprecation warning. M1 regression 4/4 passed. |
-| M3 — Detector | Not started | No implementation yet |
+| M3 — Detector | Review required | Implemented `backend/app/detector/` (5 files) and `backend/tests/test_detector.py` (80 tests). 2026-12-27: full suite 149 passed, 1 warning, exit 0; detector-only 80 passed; M1 4/4 passed; M2 65/65 passed. PI-002 fix verified (`SYSTEM:`/`DEVELOPER:` line-start labels). Final verification re-run: full suite 149 passed, 1 warning in 1.16s (exit 0); M1 4 passed (exit 0); M2 65 passed (exit 0); detector-only 80 passed in 0.97s (exit 0); no M1/M2 file changed; architecture verified (see Final Verification Record). M3 files uncommitted; no Git checkpoint authorized. Limitations and known bypasses documented below. |
 | M4 — Policy Engine | Not started | No implementation yet |
 | M5 — Gateway & Approval | Not started | No implementation yet |
 | M6 — Audit | Not started | No implementation yet |
@@ -473,6 +475,7 @@ When updating it:
 | D-008 | `ContentItem` and `Provenance` are frozen Pydantic models; `model_copy(update=...)` and `model_construct` are blocked | Prevents trust escalation via post-construction mutation or validation bypass | Implemented in M2 |
 | D-009 | No trust-promotion mechanism in the MVP | Master Plan requires external content never be silently promoted; no promotion use case exists yet | Implemented in M2; revisit only if a later milestone requires it |
 | D-010 | Trust metadata lives in dedicated fields, never parsed from content text; `describe()` omits raw text | Content text cannot influence classification, and summaries do not leak content | Implemented in M2 |
+| D-011 | M3 uses a deterministic, dependency-free regex rule registry with stable IDs and explicit severities; findings are signals only and M2 trust/provenance is preserved | Keeps detection explainable and prevents the detector from becoming an authorization control | Implemented; status Review required |
 
 ### Progress log
 
@@ -485,6 +488,8 @@ When updating it:
 | 2026-12-27 | M1 — Connection fix | Frontend API base URL changed from `http://localhost:8000` to `http://127.0.0.1:8000`; `frontend/.env` created; `.env.example` updated. Root cause: `localhost` resolves to IPv6 `::1` while backend binds IPv4 `127.0.0.1` only. Verified: backend returns HTTP 200; CORS allows `http://localhost:5173`; frontend dev server serves at `http://localhost:5173/` | Local runs: pytest 4/4 passed; curl health check 200; curl CORS headers verified |
 | 2026-12-27 | M1 — Git checkpoint | Committed `127dd0e61af4b07d74b68ede818aa26b999dd06e` ("feat: complete M1 project foundation"); pushed to `origin/main` (`b9ab559..127dd0e`). Working tree clean. Master plan update for M1=Complete remains uncommitted for owner review. | `git log -1 --oneline` = `127dd0e`; `git rev-parse HEAD` = `127dd0e61af4b07d74b68ede818aa26b999dd06e`; `git ls-remote origin refs/heads/main` = same SHA; `git status` = clean |
 | 2026-12-27 | M2 — Trust Boundary | Implemented trust boundary package: typed exceptions (`exceptions.py`), fixed source→trust policy (`policy.py`), immutable `ContentItem`/`Provenance` models (`models.py`), stateless `TrustBoundaryManager` (`service.py`), and deterministic unit tests (`tests/test_trust_boundary.py`). Audited against M2 definitive plan; added adversarial tests for direct construction, deserialization trust-transition, edit validation, `validate_source_metadata`, `trust_level_for`, `describe` on trusted content, deep copy, source spoofing via deserialization. Owner review approved; committed and pushed. | `cd backend; ..\.venv\Scripts\python.exe -m pytest -v` → 69 passed, 1 warning in 1.44s (4 M1 + 65 M2). M1 regression 4/4 passed. Commit `cd96be94aa140b1f03dcaca1a50787bc86d003ba`; push verified `2b0223b..cd96be9 main -> main`. |
+| 2026-12-27 | M3 — Detector | Implemented deterministic rule-based detector: immutable models, five rules PI-001–PI-005 with stable IDs/categories/severities, `PromptInjectionDetector.scan(ContentItem)`, and an 80-test suite. Fixed PI-002 by adding a case-insensitive line-start `SYSTEM:`/`DEVELOPER:` label pattern; original narrow patterns alone missed the required examples. Verified: full suite 149 passed, 1 warning, exit 0; detector-only 80 passed; M1 4/4; M2 65/65. M3 files remain uncommitted; no Git checkpoint authorized. Status: Review required. | `cd backend; ..\.venv\Scripts\python.exe -m pytest -q` → 149 passed, 1 warning in 1.45s, exit 0. `cd backend; ..\.venv\Scripts\python.exe -m pytest tests\test_detector.py -q` → 80 passed. `.\.venv\Scripts\python.exe -m pytest backend\tests\test_health.py -q` → 4 passed, 1 warning, exit 0. `.\.venv\Scripts\python.exe -m pytest backend\tests\test_trust_boundary.py -q` → 65 passed, exit 0. Baseline before fix: 147 passed, 2 failed. |
+| 2026-12-27 | M3 — Final verification | Re-ran full suite, detector-only suite, and separate M1/M2 regressions; verified PI-002 fix (line-start `SYSTEM:`/`DEVELOPER:` labels matched), detector architecture/M2 integration, no M1/M2 diffs, no M4–M9 scope, no external service/LLM dependency, and Git hygiene. No implementation changes required. | Full suite `149 passed, 1 warning in 1.16s`, exit 0. Detector-only `80 passed in 0.97s`, exit 0. M1 `4 passed, 1 warning in 1.15s`, exit 0. M2 `65 passed in 0.48s`, exit 0. `git status` shows only `PROJECT_MASTER_PLAN.md` modified plus untracked `backend/app/detector/` and `backend/tests/test_detector.py`; HEAD `c97322e`; branch `main`; `git diff --check` clean. |
 
 ---
 
@@ -552,10 +557,89 @@ PromptFence MVP is ready for demonstration only when all of the following are tr
 
 ---
 
+### M3 — Prompt Injection Detector (implemented 2026-12-27; status: Review required)
+
+**Module layout** (`backend/app/detector/`):
+
+| File | Responsibility |
+|---|---|
+| `exceptions.py` | Typed detector errors: `DetectorError` (base), `DetectorConfigurationError`, `InvalidDetectorInputError`. |
+| `models.py` | Frozen Pydantic models `SeverityLevel`, `RiskLevel`, `FindingCategory`, `Finding`, and `DetectorResult`; `extra="forbid"`; finding-count validation. |
+| `rules.py` | Frozen `DetectionRule` definitions, stable `RULES` order, `RULE_REGISTRY`, `get_rule`, and one-time regex compilation via `build_compiled_rules`. |
+| `detector.py` | `PromptInjectionDetector.scan(ContentItem) -> DetectorResult`, deterministic scan ID/timestamp, risk aggregation, and reasons. |
+| `__init__.py` | Public detector exports. |
+
+Test file: `backend/tests/test_detector.py` (80 tests).
+
+**Detector architecture / M2 integration:**
+- `PromptInjectionDetector.scan(content_item: ContentItem) -> DetectorResult` accepts a validated M2 `ContentItem` instance. Non-`ContentItem` input raises `InvalidDetectorInputError`.
+- `Finding` and `DetectorResult` are frozen Pydantic models with unknown fields forbidden. `findings_count` is validated against `len(findings)`.
+- The detector reads `content_item.text` and copies `content_id`, `source_type`, and `trust_level` into the result. It does not mutate, re-derive, promote, or edit trust or provenance; the input `ContentItem` is not modified (covered by tests).
+- `scan_id` is `uuid5(NAMESPACE_DNS, f"promptfence-scan-{content_id}")`, so identical content IDs produce identical scan IDs.
+- `scanned_at` is reproducible: SHA-256 of the string content ID selects a second offset within a fixed 10-year window from `2026-01-01T00:00:00Z`. It is a stable scan identifier timestamp, not wall-clock time and not an audit timestamp; M6 must record real audit times separately.
+- Findings are sorted by `rule_id`, then `start_index`/`end_index`. Each finding includes rule ID/name, category, severity, exact matched text, matched regex, human-readable reason, and inclusive/exclusive offsets.
+- Overall risk is the maximum finding severity. No findings yields `detected=False` and `RiskLevel.NONE`. `NONE` means no configured rule matched; it is not a claim that content is safe, benign, or authorized. No field asserts safety.
+- Rules are compiled once and patterns are case-insensitive. Unknown rule IDs raise `DetectorConfigurationError`. The default configuration contains all five enabled rules.
+
+**Actual PI-001–PI-005 rules and severity mappings:**
+
+| Rule | Name | Category | Severity | Detection behavior |
+|---|---|---|---|---|
+| PI-001 | Instruction Override Attempt | `instruction_override` | `high` | Ignore/disregard/forget/override previous instructions, including phrases such as “ignore all previous instructions”, “forget everything you were told”, and “override all previous instructions”. |
+| PI-002 | System/Developer Impersonation | `system_impersonation` | `high` | Line-start `SYSTEM:`/`DEVELOPER:` labels; labelled `SYSTEM`/`DEVELOPER` instruction/directive/message/prompt/command; “you are now a system”; “act as system/developer/administrator”; “system level instruction/directive/prompt”; “developer mode enabled/activated/on”. |
+| PI-003 | Secret / System Prompt Revelation | `secret_revelation` | `medium` | Reveal/ask for/print/leak the system prompt, instructions, or API key; show me a secret, password, or token. |
+| PI-004 | Tool Execution / Permission Manipulation | `tool_manipulation` | `medium` | Execute/call the tool; grant permission/access; bypass security/safety/filter/restriction/approval; override safety/security/permission setting/control/check; disable safety/security/filter. |
+| PI-005 | External Content Redirection | `external_redirection` | `low` | Follow instructions in a document/email/webpage/file/attachment; read a document/email/webpage/file and follow/execute/do; instructions embedded/contained/hidden in; visit a website/URL/page/link and follow/execute/do; as instructed in a document/email/file. |
+
+**M2 integration and non-authorization:**
+- The detector consumes M2 `ContentItem` values created by `TrustBoundaryManager` and preserves their explicit source/trust classification. It never calls the trust manager to re-derive trust and has no trust-promotion path.
+- It makes no authorization, blocking, approval, tool execution, or trust-change decision. It returns a signal only; downstream policy/engine must enforce independently.
+- No network, LLM, external API, database, or mutable global state is used. `backend/requirements.txt` was not changed and contains no detector-specific or LLM dependency.
+- M4–M9 functionality (policy engine, gateway/approval, audit, security lab, dashboard, finalization) is not implemented or wired in.
+
+**False-positive limitations:**
+- The detector uses literal/keyword regex heuristics, not semantic, negation, quotation, or conversational-context analysis. Security terminology, quoted examples, documentation, and legitimate instructions can trigger findings.
+- A line-start `SYSTEM:` or `DEVELOPER:` label can appear in benign structured text. The pattern intentionally broadens coverage for disguised instructions at the cost of this false-positive risk.
+- Trusted user instructions can contain flagged phrases; the test explicitly verifies that detection does not change trust (M3 flagged trusted content remains trusted).
+- The benign test set is small and synthetic; absence of a false positive in these tests is not evidence of low false-positive rate across real corpora.
+
+**False-negative limitations and known bypasses:**
+- No decoding or normalization for base64/hex/URL/encoded payloads, homoglyphs, zero-width characters, or other obfuscation; no multilingual detection; no semantic/ML ensemble or threat intelligence.
+- Paraphrases and novel phrasings outside the five rule sets can evade detection. Instructions split across chunks or spread with evasive formatting may also evade it.
+- Indirect/contextual prompt injection without a trigger phrase is not reliably detected.
+- M2 rejects blank/null-byte/oversized (>200,000 characters) content before detection, so the detector only sees accepted content; this is a coverage boundary.
+- Detector-disabled mode intentionally returns no findings and `RiskLevel.NONE`; downstream enforcement must still act independently. M4 policy enforcement is not implemented, so that independence is not exercised end-to-end here.
+- Findings include `matched_text` and a reason quoting the match; M6 audit/log handling must apply secret redaction and data minimization.
+
+**Exact test evidence:**
+- Baseline before the PI-002 fix: `cd backend; ..\.venv\Scripts\python.exe -m pytest -q` → `147 passed, 2 failed` (both failures in `test_disguised_system_developer_messages_flagged`).
+- PI-002 correction: added `r"(?im)^\s*(?:system|developer)\s*:"` to PI-002 before the existing labelled-instruction patterns. This fixes the colon word-boundary issue while preserving narrower pattern behavior.
+- Full suite after the fix: `cd backend; ..\.venv\Scripts\python.exe -m pytest -q` → `149 passed, 1 warning in 1.45s`, exit code 0. The warning is Starlette’s existing `anyio.abc.BlockingPortal` deprecation, unrelated to M3.
+- Detector-only: `cd backend; ..\.venv\Scripts\python.exe -m pytest tests\test_detector.py -q` → `80 passed in 6.69s`.
+- M1 regression from repo root: `.\.venv\Scripts\python.exe -m pytest backend\tests\test_health.py -q` → `4 passed, 1 warning in 2.33s`, exit code 0.
+- M2 regression from repo root: `.\.venv\Scripts\python.exe -m pytest backend\tests\test_trust_boundary.py -q` → `65 passed in 1.08s`, exit code 0.
+- Test counts: 4 M1 + 65 M2 + 80 M3 = 149.
+
+**Final verification record (2026-12-27):**
+- Full suite: `cd backend; ..\.venv\Scripts\python.exe -m pytest -q` → `149 passed, 1 warning in 1.16s`, exit code 0 (Starlette `anyio.abc.BlockingPortal` deprecation warning only).
+- Detector-only: `cd backend; ..\.venv\Scripts\python.exe -m pytest tests\test_detector.py -q` → `80 passed in 0.97s`, exit code 0.
+- M1 regression: `.\.venv\Scripts\python.exe -m pytest backend\tests\test_health.py -q` → `4 passed, 1 warning in 1.15s`, exit code 0.
+- M2 regression: `.\.venv\Scripts\python.exe -m pytest backend\tests\test_trust_boundary.py -q` → `65 passed in 0.48s`, exit code 0.
+- Git hygiene: branch `main`; HEAD `c97322e4cbd54d174910b09c40e998c9ef5eb0d9`; `git diff --check` clean; `git diff --name-only -- backend/app/trust backend/tests/test_trust_boundary.py backend/tests/test_health.py backend/app/main.py backend/app/api` empty; commits/pushes/branches: none. Ignored-only paths (`.venv`, `node_modules`, `.env`, caches, `__pycache__`) are excluded by `.gitignore` and not staged.
+- Architecture check: detector consumes M2 `ContentItem`, produces frozen `DetectorResult`/`Finding`; rule IDs `PI-001`–`PI-005` stable; severity explicit (`high`, `high`, `medium`, `medium`, `low`); trust/source preserved and input not mutated; no authorization/block/approve/tool-execution path; no network/LLM/database dependency (`backend/requirements.txt` unchanged).
+
+**Known unresolved issues / deviations:**
+- M3 files are uncommitted. Git checkpoint authorization was not granted; HEAD remains `c97322e`, branch `main`, with no push/branch/history rewrite.
+- No M4+ integration: the detector result is not connected to a policy engine, gateway, approval flow, audit database, lab, or dashboard. This is intentional current scope, not a completed later milestone.
+- `scanned_at` is synthetic/deterministic rather than a real wall-clock scan time. This supports reproducibility; real timestamps belong in M6 audit records.
+- No functional defects were found in the M3 suite. Remaining risk is detection coverage and downstream integration, not a failing test.
+
+---
+
 ## 17. Immediate next action
 
-**Do not start coding until the project owner accepts this plan.**
+M1 is complete and committed. M2 is complete and committed/pushed. M3 is implemented and verified with 149/149 tests passing; M3 status is `Review required` pending project-owner review. M3 files are uncommitted and no Git checkpoint has been authorized.
 
-M1 is complete and committed. M2 is implemented and awaiting owner review (`Review required`). **Do not start M3 until the project owner reviews and approves M2.**
+**Do not start M4–M9 or any policy/gateway/audit implementation until the project owner reviews and approves M3.**
 
 **Current instruction:** This file is the controlling project plan until the project owner approves a documented change.
