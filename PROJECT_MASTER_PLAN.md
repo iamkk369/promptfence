@@ -18,7 +18,7 @@
 | Hackathon team | PromptFence Labs |
 | Participation | Solo |
 | Relevant problem statement | HLT-SEC-43 — Prompt-injection containment for AI tools |
-| Current development phase | M1 foundation complete and committed |
+| Current development phase | M1 foundation complete and committed; M2 trust boundary implemented, awaiting owner review |
 | Primary implementation language | Python 3.12 for backend; TypeScript for frontend |
 
 **Current verified repository state:** The repository has been created and cloned locally. The initial repository contained `README.md`. Git remote points to `https://github.com/iamkk369/promptfence.git`, and the local working tree was verified clean on branch `main`.
@@ -267,12 +267,19 @@ promptfence/
 │   │   ├── api/
 │   │   │   ├── __init__.py
 │   │   │   └── health.py
+│   │   ├── trust/
+│   │   │   ├── __init__.py
+│   │   │   ├── exceptions.py
+│   │   │   ├── models.py
+│   │   │   ├── policy.py
+│   │   │   └── service.py
 │   │   ├── __init__.py
 │   │   ├── config.py
 │   │   └── main.py
 │   ├── tests/
 │   │   ├── __init__.py
-│   │   └── test_health.py
+│   │   ├── test_health.py
+│   │   └── test_trust_boundary.py
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
@@ -443,7 +450,7 @@ When updating it:
 |---|---|---|
 | M0 — Specification | Accepted | Master plan reviewed; project owner authorized M1 implementation |
 | M1 — Foundation | Complete | Commit `127dd0e61af4b07d74b68ede818aa26b999dd06e` ("feat: complete M1 project foundation"). Push verified: `b9ab559..127dd0e main -> main`. Local HEAD matches remote `origin/main`. Working tree clean. 4/4 pytest passed. Health API HTTP 200 verified. CORS for `http://localhost:5173` verified. Frontend–backend connection verified (127.0.0.1:8000). |
-| M2 — Trust Boundary | Not started | No implementation yet |
+| M2 — Trust Boundary | Review required | Implemented `backend/app/trust/` (exceptions, policy, models, service) and `backend/tests/test_trust_boundary.py`. 2026-12-27: `python -m pytest -v` from `backend/` → 69 passed (4 M1 + 65 M2), 1 unrelated Starlette deprecation warning. Owner review pending; not committed. |
 | M3 — Detector | Not started | No implementation yet |
 | M4 — Policy Engine | Not started | No implementation yet |
 | M5 — Gateway & Approval | Not started | No implementation yet |
@@ -462,6 +469,10 @@ When updating it:
 | D-004 | Keep detection separate from authorization | Prevents the detector from being the sole security control | Accepted core security principle |
 | D-005 | Keep MVP to five core modules and two supporting components | Protects delivery quality in a short hackathon sprint | Proposed baseline |
 | D-006 | Frontend defaults to `http://127.0.0.1:8000` instead of `http://localhost:8000` | `localhost` resolves to IPv6 `::1` on this machine; backend binds to IPv4 `127.0.0.1` only, causing "Failed to fetch" | Implemented and verified |
+| D-007 | Trust is derived only from explicit `SourceType` via a fixed `MappingProxyType` policy table (`user_instruction` → trusted; `external_document`, `webpage`, `tool_output` → untrusted) | Deterministic, LLM-free, and impossible to spoof through content text | Implemented in M2 |
+| D-008 | `ContentItem` and `Provenance` are frozen Pydantic models; `model_copy(update=...)` and `model_construct` are blocked | Prevents trust escalation via post-construction mutation or validation bypass | Implemented in M2 |
+| D-009 | No trust-promotion mechanism in the MVP | Master Plan requires external content never be silently promoted; no promotion use case exists yet | Implemented in M2; revisit only if a later milestone requires it |
+| D-010 | Trust metadata lives in dedicated fields, never parsed from content text; `describe()` omits raw text | Content text cannot influence classification, and summaries do not leak content | Implemented in M2 |
 
 ### Progress log
 
@@ -473,6 +484,7 @@ When updating it:
 | 2026-12-27 | M1 — Foundation | Python 3.12 `.venv` created; FastAPI backend with `GET /api/health`; React + TypeScript + Vite frontend; `.gitignore`, `.env.example`, requirements; 4/4 pytest passed; backend HTTP health 200 + CORS for `http://localhost:5173` verified; frontend production build OK | Local runs: pytest, curl, `npm run build` |
 | 2026-12-27 | M1 — Connection fix | Frontend API base URL changed from `http://localhost:8000` to `http://127.0.0.1:8000`; `frontend/.env` created; `.env.example` updated. Root cause: `localhost` resolves to IPv6 `::1` while backend binds IPv4 `127.0.0.1` only. Verified: backend returns HTTP 200; CORS allows `http://localhost:5173`; frontend dev server serves at `http://localhost:5173/` | Local runs: pytest 4/4 passed; curl health check 200; curl CORS headers verified |
 | 2026-12-27 | M1 — Git checkpoint | Committed `127dd0e61af4b07d74b68ede818aa26b999dd06e` ("feat: complete M1 project foundation"); pushed to `origin/main` (`b9ab559..127dd0e`). Working tree clean. Master plan update for M1=Complete remains uncommitted for owner review. | `git log -1 --oneline` = `127dd0e`; `git rev-parse HEAD` = `127dd0e61af4b07d74b68ede818aa26b999dd06e`; `git ls-remote origin refs/heads/main` = same SHA; `git status` = clean |
+| 2026-12-27 | M2 — Trust Boundary | Implemented trust boundary package: typed exceptions (`exceptions.py`), fixed source→trust policy (`policy.py`), immutable `ContentItem`/`Provenance` models (`models.py`), stateless `TrustBoundaryManager` (`service.py`), and deterministic unit tests (`tests/test_trust_boundary.py`). Audited against M2 definitive plan; added adversarial tests for direct construction, deserialization trust-transition, edit validation, `validate_source_metadata`, `trust_level_for`, `describe` on trusted content, deep copy, source spoofing via deserialization. M1 tests unchanged. Status set to `Review required`; no commit/push. | `cd backend; ..\.venv\Scripts\python.exe -m pytest -v` → 69 passed, 1 warning in 1.44s (4 M1 + 65 M2). M1 regression 4/4 passed. |
 
 ---
 
@@ -506,18 +518,44 @@ PromptFence MVP is ready for demonstration only when all of the following are tr
 
 ---
 
-## 16. Immediate next action
+## 16. Milestone implementation records
+
+### M2 — Trust Boundary Manager (implemented 2026-12-27; status: Review required)
+
+**Module layout** (`backend/app/trust/`):
+
+| File | Responsibility |
+|---|---|
+| `exceptions.py` | Typed errors: `TrustBoundaryError` (base, `error_code`), `InvalidContentError`, `InvalidSourceMetadataError`, `TrustPolicyViolationError`. Messages are generic and never echo content text or source references. |
+| `policy.py` | `TrustLevel` (`trusted`, `untrusted`), `SourceType` (`user_instruction`, `external_document`, `webpage`, `tool_output`), fixed `TRUST_POLICY` (`MappingProxyType`), `parse_source_type`, `required_trust_for`, `enforce_trust_policy`. No trust-promotion function exists. |
+| `models.py` | Frozen Pydantic models `Provenance` (`source_type`, `source_id`, `acquired_at` normalised to UTC, timezone-aware required) and `ContentItem` (`content_id` UUID, `text`, `trust_level`, `provenance`). `extra="forbid"`. `model_copy(update=...)` and `model_construct` are blocked. `copy_with_text()` re-derives trust from provenance. |
+| `service.py` | Stateless `TrustBoundaryManager`: `create_content`, `create_user_instruction`, `create_external_document`, `create_webpage`, `create_tool_output`, `edit_text`, `describe` (omits raw text), `trust_level_for`, `validate_source_metadata`. |
+| `__init__.py` | Public exports. |
+
+**Trust model / security decisions:**
+- Trust is derived solely from explicit `source_type` via the fixed policy table; content text is never inspected.
+- Only `user_instruction` is trusted. External documents, webpages, and tool outputs are untrusted by default.
+- Invalid source/trust combinations (e.g. external document labelled trusted, user instruction labelled untrusted), unknown source types, unknown trust levels, missing/blank source references, naive timestamps, empty/blank/null-byte/oversized text, invalid UUIDs, and unknown fields are rejected.
+- No trust promotion API; no LLM, network, database, or mutable global trust state.
+- Future modules consume `ContentItem` and `describe()`; the manager makes no authorization decision and executes no tools.
+
+**Test coverage** (`backend/tests/test_trust_boundary.py`, 65 tests): valid trusted user instruction; valid untrusted external document/webpage/tool output; source→trust policy mapping; text claiming trusted status stays untrusted; text-only construction without provenance; invalid source/trust combinations both directions; unknown source/trust values; missing required fields; invalid source reference; naive/non-UTC timestamps; empty/invalid text; null byte; oversized text; invalid content id; unknown fields; attribute assignment blocked; `model_copy` and `model_construct` bypass blocked; text edit preserves trust and provenance; edit on trusted content; edit rejects invalid new text; edit rejects non-`ContentItem`; no promotion helper; provenance preserved in `describe`; describe omits text for trusted content; unique content ids; explicit id; JSON round trip; promoted payload rejected on deserialisation; deserialized trust-transition rejected; tampered JSON trust rejected; valid untrusted payload deserialises; direct construction with matching trust supported; direct construction mismatched trust rejected; deep copy preserves trust/provenance; source spoofing via deserialisation rejected; `create_content` derives trust (does not accept it); errors do not echo content/source; error codes; stateless manager; `validate_source_metadata` rejects bad input; `trust_level_for` all sources; unknown source type via direct Provenance construction.
+
+**Exact result:** `cd backend; ..\.venv\Scripts\python.exe -m pytest -v` → `69 passed, 1 warning in 1.44s` (4 M1 health tests + 65 M2 tests). The warning is Starlette's existing `anyio.abc.BlockingPortal` deprecation, unrelated to M2.
+
+**Limitations / deviations:**
+- Provenance holds only `source_type`, `source_id`, `acquired_at`; no extra metadata fields were added (kept minimal per scope).
+- `TrustBoundaryError` raised from model validators is not converted to `InvalidContentError`/`TrustPolicyViolationError` subclass in one case (missing required fields and unknown fields surface Pydantic `ValidationError` directly, since `__init__` cannot be intercepted cleanly); deserialisation via `model_validate`/`model_validate_json` re-applies the same validators.
+- `ContentItem` construction is still possible directly with explicit `trust_level` + matching `provenance`; callers in normal use should go through `TrustBoundaryManager`, which derives the trust level. The model validator enforces the source/trust relationship on every construction path.
+- Caching/storage of content is out of scope; no persistence.
+- `object.__setattr__` is a Python language-level escape hatch that can bypass pydantic frozen-model protection. It is not a supported service or model-validation ingestion path and requires deliberate use of `object.__setattr__`; all pydantic-level construction/mutation/validation paths are blocked or re-validated. This limitation is inherited from the Python object model and is documented rather than claimed mitigated.
+
+---
+
+## 17. Immediate next action
 
 **Do not start coding until the project owner accepts this plan.**
 
-After acceptance, proceed with **M1 — Project Foundation**:
-
-1. Create and activate a Python 3.12 virtual environment.
-2. Add/verify `.gitignore` so `.venv`, `node_modules`, `.env`, caches, and generated files are excluded.
-3. Set up the smallest working FastAPI backend with a health endpoint.
-4. Set up the smallest working React + TypeScript + Vite frontend.
-5. Verify frontend-to-backend communication.
-6. Add baseline tests and run both apps locally.
-7. Update this document with actual results, then request owner review before the Git checkpoint.
+M1 is complete and committed. M2 is implemented and awaiting owner review (`Review required`). **Do not start M3 until the project owner reviews and approves M2.**
 
 **Current instruction:** This file is the controlling project plan until the project owner approves a documented change.
