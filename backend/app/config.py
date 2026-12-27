@@ -3,12 +3,23 @@
 Values fall back to secure development defaults and can be overridden through
 environment variables. Real secrets must never be stored in this file or
 committed to version control.
+
+Environment variable names (see root ``.env.example``):
+``APP_NAME``, ``APP_VERSION``, ``API_PREFIX``, ``FRONTEND_ORIGIN``,
+``BACKEND_HOST``, ``BACKEND_PORT``.
 """
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseModel):
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
     app_name: str = Field(default="PromptFence", min_length=1)
     app_version: str = Field(default="0.1.0", min_length=1)
     api_prefix: str = Field(default="/api", min_length=1)
