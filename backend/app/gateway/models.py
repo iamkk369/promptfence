@@ -2,8 +2,10 @@ from datetime import timedelta
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.audit.correlation import normalize_correlation_id
+from app.audit.errors import InvalidCorrelationIdError
 from app.policy.models import PolicyDecision
 from app.trust.models import ContentItem
 
@@ -17,6 +19,17 @@ class ToolInvocationRequest(BaseModel):
     operation: str
     arguments: dict[str, Any] = Field(default_factory=dict)
     origin: ContentItem
+    correlation_id: str | None = None
+
+    @field_validator("correlation_id", mode="before")
+    @classmethod
+    def _normalize_correlation(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        try:
+            return normalize_correlation_id(value)  # type: ignore[arg-type]
+        except InvalidCorrelationIdError as exc:
+            raise ValueError(str(exc)) from None
 
 
 class GatewayStatus(str, Enum):
@@ -38,6 +51,8 @@ class GatewayResult(BaseModel):
     result: Any = None
     approval_id: str | None = None
     reason: str | None = None
+    correlation_id: str | None = None
+    audit_warning: str | None = None
 
 
 class ApprovalStatus(str, Enum):
@@ -60,6 +75,12 @@ class ApprovalRequest(BaseModel):
     origin_fingerprint: str
     action_fingerprint: str
     policy_reason_code: str
+    policy_id: str | None = None
+    correlation_id: str | None = None
+    # Internal provenance used when recording approval audit events.  Excluded
+    # from API serialization so the public approval schema stays stable.
+    origin_source_type: str | None = Field(default=None, exclude=True)
+    origin_trust_level: str | None = Field(default=None, exclude=True)
     status: ApprovalStatus
     created_at: Any
     expires_at: Any

@@ -63,3 +63,7 @@ frontend/.vite/
 
 # Local dev
 *.log
+
+# SQLite runtime databases
+*.db
+backend/audit/

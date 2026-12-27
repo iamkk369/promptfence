@@ -7,6 +7,7 @@ restricted to the local frontend development origin.
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.audit import router as audit_router
 from app.api.health import router as health_router
 from app.api.gateway import router as gateway_router
 from app.config import settings
@@ -28,6 +29,7 @@ app.add_middleware(
 
 app.include_router(health_router, prefix=settings.api_prefix)
 app.include_router(gateway_router, prefix=settings.api_prefix)
+app.include_router(audit_router, prefix=settings.api_prefix)
 
 
 @app.get("/", tags=["root"])

@@ -31,4 +31,6 @@ class ApprovalBindingError(ApprovalError):
 
 
 class ExecutionFailedError(ApprovalError):
-    pass
+    def __init__(self, message: str = "tool execution failed", audit_warning: str | None = None):
+        super().__init__(message)
+        self.audit_warning = audit_warning

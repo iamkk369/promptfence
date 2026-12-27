@@ -9,8 +9,15 @@ Environment variable names (see root ``.env.example``):
 ``BACKEND_HOST``, ``BACKEND_PORT``.
 """
 
+from pathlib import Path
+
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def default_audit_db_path() -> str:
+    # backend/audit/promptfence_audit.db, independent of the process cwd.
+    return str(Path(__file__).resolve().parents[1] / "audit" / "promptfence_audit.db")
 
 
 class Settings(BaseSettings):
@@ -26,6 +33,15 @@ class Settings(BaseSettings):
     frontend_origin: str = Field(default="http://localhost:5173", min_length=1)
     backend_host: str = Field(default="127.0.0.1", min_length=1)
     backend_port: int = Field(default=8000, ge=1, le=65535)
+    audit_db_path: str = Field(default_factory=default_audit_db_path)
+
+    @field_validator("audit_db_path")
+    @classmethod
+    def _audit_path_must_be_absolute(cls, value: str) -> str:
+        path = Path(value).expanduser()
+        if not path.is_absolute():
+            path = (Path.cwd() / path).resolve()
+        return str(path)
 
     @field_validator("api_prefix")
     @classmethod

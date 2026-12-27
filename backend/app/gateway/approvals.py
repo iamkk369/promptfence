@@ -91,9 +91,16 @@ class ApprovalStore:
         arguments: dict,
         origin,
         policy_reason_code: str = "",
+        *,
+        correlation_id: str | None = None,
+        origin_source_type: str | None = None,
+        origin_trust_level: str | None = None,
+        policy_id: str | None = None,
     ) -> ApprovalRequest:
         frozen_arguments = freeze_json(arguments)
         approval_id = str(uuid.uuid4())
+        if correlation_id is None:
+            correlation_id = str(uuid.uuid4())
         now = _utc_now()
         request = ApprovalRequest(
             approval_id=approval_id,
@@ -105,6 +112,10 @@ class ApprovalStore:
                 tool_name, operation, frozen_arguments
             ),
             policy_reason_code=policy_reason_code,
+            policy_id=policy_id,
+            correlation_id=correlation_id,
+            origin_source_type=origin_source_type or origin.source_type.value,
+            origin_trust_level=origin_trust_level or origin.trust_level.value,
             status=ApprovalStatus.PENDING,
             created_at=now,
             expires_at=now + APPROVAL_TTL,
@@ -112,6 +123,19 @@ class ApprovalStore:
         with self._lock:
             self._items[approval_id] = request
         return request
+
+    def discard(self, approval_id: str) -> None:
+        """Internal cleanup for an unexposed approval whose audit batch failed.
+
+        The approval is never returned to a client; expiring it prevents a
+        late approval from executing after an audit persistence failure.
+        """
+        with self._lock:
+            request = self._items.get(approval_id)
+            if request is not None and request.status == ApprovalStatus.PENDING:
+                self._items[approval_id] = request.model_copy(
+                    update={"status": ApprovalStatus.EXPIRED, "expires_at": _utc_now()}
+                )
 
     def _get_unlocked(self, approval_id: str) -> ApprovalRequest:
         request = self._items.get(approval_id)
@@ -150,16 +174,32 @@ class ApprovalStore:
         self._items[approval_id] = updated
         return updated
 
-    def get(self, approval_id: str) -> ApprovalRequest:
+    def get(
+        self, approval_id: str, *, audit=None
+    ) -> ApprovalRequest:
         with self._lock:
-            return self._get_unlocked(approval_id)
+            request = self._get_unlocked(approval_id)
+            if request.status == ApprovalStatus.EXPIRED and audit is not None:
+                audit(request)
+            return request
 
-    def reject(self, approval_id: str) -> ApprovalRequest:
+    def reject(
+        self, approval_id: str, *, audit=None
+    ) -> ApprovalRequest:
         with self._lock:
             request = self._get_unlocked(approval_id)
             if request.status != ApprovalStatus.PENDING:
                 raise ApprovalStateError("only pending approvals can be rejected")
-            return self._transition_unlocked(approval_id, ApprovalStatus.REJECTED)
+            updated = self._transition_unlocked(approval_id, ApprovalStatus.REJECTED)
+            if audit is not None:
+                try:
+                    audit(updated)
+                except Exception:
+                    # Roll back the in-memory transition so an unrecorded
+                    # rejection is never presented as durable state.
+                    self._items[approval_id] = request
+                    raise
+            return updated
 
     def execute(
         self,
@@ -167,6 +207,8 @@ class ApprovalStore:
         origin,
         engine,
         runner,
+        *,
+        audit=None,
     ) -> GatewayResult:
         """Claim, revalidate, execute, and finalize under a single lock.
 
@@ -174,6 +216,10 @@ class ApprovalStore:
         EXECUTING claim, tool execution, and the final state transition.  A
         second concurrent caller blocks here and then observes EXECUTED or
         FAILED, so it cannot execute the action again.
+
+        Optional audit hooks are called inside the lock.  The pre-execution
+        hook may raise to fail closed before any tool side effect; post-execution
+        hooks return an audit warning when the trail could not be completed.
         """
         with self._lock:
             request = self._get_unlocked(approval_id)
@@ -216,6 +262,7 @@ class ApprovalStore:
                     decision=decision,
                     approval_id=request.approval_id,
                     reason=decision.reason_code,
+                    correlation_id=request.correlation_id,
                 )
             if decision.decision.value == "REQUIRE_APPROVAL":
                 # M4 returns REQUIRE_APPROVAL for sensitive exports.  This
@@ -230,7 +277,14 @@ class ApprovalStore:
                         decision=decision,
                         approval_id=request.approval_id,
                         reason=decision.reason_code,
+                        correlation_id=request.correlation_id,
                     )
+
+            if audit is not None:
+                # Fail closed: if this batch cannot be persisted, the
+                # exception propagates before the approval is claimed or the
+                # tool is invoked.
+                audit.pre_execution(request, decision)
 
             if request.status == ApprovalStatus.PENDING:
                 self._transition_unlocked(
@@ -242,11 +296,23 @@ class ApprovalStore:
 
             try:
                 result = runner(request.tool_name, request.arguments)
-            except Exception:
+            except Exception as exc:
                 self._transition_unlocked(request.approval_id, ApprovalStatus.FAILED)
-                raise ExecutionFailedError("tool execution failed") from None
+                warning = None
+                if audit is not None:
+                    warning = audit.execution_failed(
+                        request, decision, exc, ApprovalStatus.FAILED
+                    )
+                raise ExecutionFailedError(
+                    "tool execution failed", audit_warning=warning
+                ) from None
 
             self._transition_unlocked(request.approval_id, ApprovalStatus.EXECUTED)
+            warning = None
+            if audit is not None:
+                warning = audit.execution_succeeded(
+                    request, decision, result, ApprovalStatus.EXECUTED
+                )
             return GatewayResult(
                 status=GatewayStatus.EXECUTED,
                 tool_name=request.tool_name,
@@ -254,4 +320,6 @@ class ApprovalStore:
                 decision=decision,
                 result=result,
                 approval_id=request.approval_id,
+                correlation_id=request.correlation_id,
+                audit_warning=warning,
             )
