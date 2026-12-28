@@ -189,7 +189,7 @@ export default function SecurityDecisionPanel({
                   came from the backend after the policy check.
                 </p>
                 {result.result !== null && result.result !== undefined ? (
-                  <div className="mt-3">
+                  <div className="mt-3" data-testid="execution-result">
                     <JsonBlock value={result.result} label="Execution result" />
                   </div>
                 ) : (

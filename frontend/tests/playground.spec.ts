@@ -36,10 +36,10 @@ test.describe('M8.3 Agent Playground — Secure Tool Gateway integration', () =>
     await expect(page.getByTestId('policy-decision')).toBeVisible()
 
     // Execution result should show the mock content
-    await expect(page.getByText(/sample content/)).toBeVisible()
+    await expect(page.getByTestId('execution-result')).toContainText('sample content')
 
     // Correlation ID should be displayed
-    await expect(page.locator('font-mono').first()).toBeVisible()
+    await expect(page.locator('.font-mono').first()).toBeVisible()
   })
 
   test('BLOCK: document_reader reading restricted document shows BLOCK decision', async ({ page }) => {
@@ -83,7 +83,7 @@ test.describe('M8.3 Agent Playground — Secure Tool Gateway integration', () =>
     await expect(page.getByText('Approval workflow', { exact: true })).toBeVisible()
 
     // Approval ID should be displayed
-    await expect(page.getByText('Approval ID')).toBeVisible()
+    await expect(page.getByText('Approval ID', { exact: true })).toBeVisible()
   })
 
   test('Full approval lifecycle: approve then execute', async ({ page }) => {
@@ -96,7 +96,7 @@ test.describe('M8.3 Agent Playground — Secure Tool Gateway integration', () =>
     await expect(page.getByTestId('gateway-status')).toBeVisible()
 
     // Approve
-    await page.click('button:has-text("Approve and execute")')
+    await page.getByTestId('approve-button').click()
 
     // Should show Executed after approval
     await expect(page.getByTestId('gateway-status')).toBeVisible({ timeout: 10000 })
@@ -112,7 +112,7 @@ test.describe('M8.3 Agent Playground — Secure Tool Gateway integration', () =>
     await expect(page.getByTestId('gateway-status')).toBeVisible()
 
     // Reject
-    await page.click('button:has-text("Reject")')
+    await page.getByTestId('reject-button').click()
 
     // Should show Rejected
     await expect(page.getByTestId('gateway-status')).toBeVisible({ timeout: 10000 })

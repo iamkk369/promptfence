@@ -256,6 +256,7 @@ export default function ApprovalPanel({
             onClick={onApprove}
             disabled={isBusy}
             aria-busy={busy === 'approve'}
+            data-testid="approve-button"
             className="inline-flex items-center gap-2 rounded-md bg-green px-3 py-2 text-xs font-semibold text-bg hover:bg-green/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0f1c] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busy === 'approve' ? 'Approving…' : 'Approve and execute'}
@@ -265,6 +266,7 @@ export default function ApprovalPanel({
             onClick={onReject}
             disabled={isBusy}
             aria-busy={busy === 'reject'}
+            data-testid="reject-button"
             className="inline-flex items-center gap-2 rounded-md border border-red/40 bg-surface px-3 py-2 text-xs font-semibold text-red hover:bg-red/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0f1c] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busy === 'reject' ? 'Rejecting…' : 'Reject'}
