@@ -61,8 +61,14 @@ npm-debug.log
 frontend/dist/
 frontend/.vite/
 
+# Playwright artifacts
+test-results/
+playwright-report/
+
 # Local dev
 *.log
+*.err
+*.out
 
 # SQLite runtime databases
 *.db

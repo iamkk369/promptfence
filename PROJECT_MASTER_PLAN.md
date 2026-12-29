@@ -18,10 +18,10 @@
 | Hackathon team | PromptFence Labs |
 | Participation | Solo |
 | Relevant problem statement | HLT-SEC-43 — Prompt-injection containment for AI tools |
-| Current development phase | M1 foundation complete and committed; M2 trust boundary complete, committed, and pushed; M3 detector complete, committed, and pushed. M4–M9 Not started. Documentation and configuration cleanup in progress. |
+| Current development phase | M1–M7 complete and committed; M8 dashboard integration complete and committed; M9 finalization in progress. M9.5 regression verification accepted. |
 | Primary implementation language | Python 3.12 for backend; TypeScript for frontend |
 
-**Current verified repository state:** The repository has been created and cloned locally. The initial repository contained `README.md`. Git remote points to `https://github.com/iamkk369/promptfence.git`. The working tree was verified clean on branch `main` at the start of M1/M2. The current HEAD is `687c14fd3cb2ac7eb94be7c8c738b51ac6ebd2d6`.
+**Current verified repository state:** The repository has been created and cloned locally. The initial repository contained `README.md`. Git remote points to `https://github.com/iamkk369/promptfence.git`. The working tree was verified clean on branch `main` at the start of M1/M2. The current HEAD is `7070df96bdfb5fdbb7c7724fad8ce8500e96b981`.
 
 **M3 working-tree state (2026-12-27, historical):** M3 files were committed and pushed. HEAD was `687c14f`. M4–M9 Not started. Documentation/config cleanup changes were uncommitted in the working tree (`README.md`, `PROJECT_MASTER_PLAN.md`, `backend/app/config.py`, `backend/requirements.txt`, new `backend/tests/test_config.py`); no commit or push yet. This describes the state at the time of the M3 completion.
 
@@ -341,12 +341,12 @@ A milestone is not complete because code was generated. It is complete only afte
 | M1 — Foundation | Python environment, FastAPI skeleton, React/Vite skeleton, configuration, health check | Both apps start; API health check works; frontend can call backend; baseline tests pass |
 | M2 — Trust Boundary | Source metadata, trust labels, validation | Tests for trusted user content and untrusted document/tool content pass |
 | M3 — Detector | Rule-based detector and explanations | 80 detector tests pass; full suite 149 pass at milestone completion; M1/M2 regressions pass; limitations and bypasses documented; owner review required (Complete) |
-| M4 — Policy Engine | Deterministic authorization and reason codes | Unit tests prove allow/block/approval decisions and detector-independent enforcement |
-| M5 — Gateway & Approval | Mock tools, single execution path, approval state machine | Blocked/rejected/pending operations have no side effects; approved action is revalidated |
-| M6 — Audit | SQLite records, correlation IDs, safe logging | All decision paths are recorded; secret-redaction tests pass |
-| M7 — Security Lab | Scenario runner and baseline comparison | Repeatable benign/adversarial suite runs and results are displayed accurately |
-| M8 — Dashboard | Four functional UI sections integrated with backend | Dashboard uses real API data; key workflows function end-to-end |
-| M9 — Finalization | Regression, README, deployment, demo, submission evidence | Clean setup verified; tests pass; deployment/demo checked; documentation and AI disclosure complete |
+| M4 — Policy Engine | Deterministic authorization and reason codes | Complete — `7004881` ("feat: implement M4 independent policy engine"). Unit tests prove allow/block/approval decisions and detector-independent enforcement. Pushed to origin/main. |
+| M5 — Gateway & Approval | Mock tools, single execution path, approval state machine | Complete — `f020dea` ("feat: implement M5 secure tool gateway and approvals"). Blocked/rejected/pending operations have no side effects; approved action is revalidated. Pushed to origin/main. |
+| M6 — Audit | SQLite records, correlation IDs, safe logging | Complete — `7f9935e` ("feat: complete M6 audit and security logging"). All decision paths are recorded; secret-redaction tests pass. Pushed to origin/main. |
+| M7 — Security Lab | Scenario runner and baseline comparison | Complete — `923ddc3` ("feat: implement M7 security lab and attack simulator"). Repeatable benign/adversarial suite runs; 15 scenarios (10 adversarial incl. detector-disabled ADV-10, 5 benign). Pushed to origin/main. |
+| M8 — Dashboard | Four functional UI sections integrated with backend | Complete — `3652620`…`4a05527` ("feat: complete M8 integrated dashboard…", `2902d31`, `1009a48`). Dashboard uses real API data; key workflows verified end-to-end. Pushed to origin/main. |
+| M9 — Finalization | Regression, README, deployment, demo, submission evidence | In progress — M9.5 regression verification accepted: backend 339 passed, frontend build passed, Playwright 14 passed. README updated; master plan and .gitignore alignment pending owner review. |
 
 ### Milestone completion checklist
 
@@ -505,12 +505,12 @@ When updating it:
 | M1 — Foundation | Complete | Commit `127dd0e61af4b07d74b68ede818aa26b999dd06e` ("feat: complete M1 project foundation"). Push verified: `b9ab559..127dd0e main -> main`. Local HEAD matches remote `origin/main`. Working tree clean. 4/4 pytest passed. Health API HTTP 200 verified. CORS for `http://localhost:5173` verified. Frontend–backend connection verified (127.0.0.1:8000). |
 | M2 — Trust Boundary | Complete | Implemented `backend/app/trust/` (exceptions, policy, models, service) and `backend/tests/test_trust_boundary.py`. Owner technical review approved; Git checkpoint authorized and pushed. Commit `cd96be94aa140b1f03dcaca1a50787bc86d003ba` ("feat: implement M2 trust boundary manager"), push verified `2b0223b..cd96be9 main -> main`. Local HEAD matches remote `origin/main`. Working tree clean. 2026-12-27: `python -m pytest -v` from `backend/` → 69 passed (4 M1 + 65 M2), 1 unrelated Starlette deprecation warning. M1 regression 4/4 passed. |
 | M3 — Detector | Complete | Project owner reviewed and approved M3. Implemented `backend/app/detector/` (5 files) and `backend/tests/test_detector.py` (80 tests). Implementation commit `9962482` ("feat: add prompt injection detector"). Documentation commit `687c14f` ("docs: record M3 detector completion evidence") is HEAD. 2026-12-27: full suite 149 passed at M3 time, 1 warning, exit 0; detector-only 80 passed; M1 4/4 passed; M2 65/65 passed. Three configuration tests were subsequently added (`backend/tests/test_config.py`); current suite total is 152 passed (4 M1 + 65 M2 + 80 M3 + 3 config), 1 warning, exit 0. PI-002 fix verified (`SYSTEM:`/`DEVELOPER:` line-start labels at `rules.py:79`). Full suite `149 passed, 1 warning in 1.86s`, exit 0; M1 `4 passed, 1 warning in 1.07s`, exit 0; M2 `65 passed in 0.46s`, exit 0. No M1/M2 file changed; architecture verified (see Final Verification Record). Limitations and known bypasses documented below. Finding-text redaction/minimization concern retained as a consideration for M6. |
-| M4 — Policy Engine | Not started | No implementation yet |
-| M5 — Gateway & Approval | Not started | No implementation yet |
-| M6 — Audit | Not started | No implementation yet |
-| M7 — Security Lab | Not started | No implementation yet |
-| M8 — Dashboard | Not started | No implementation yet |
-| M9 — Finalization | Not started | No implementation yet |
+| M4 — Policy Engine | Complete | Commit `7004881` ("feat: implement M4 independent policy engine"), pushed to origin/main; local HEAD matches remote. Unit tests prove allow/block/approval decisions and detector-independent enforcement. |
+| M5 — Gateway & Approval | Complete | Commit `f020dea` ("feat: implement M5 secure tool gateway and approvals"), pushed to origin/main; local HEAD matches remote. Blocked/rejected/pending operations have no side effects; approved action is revalidated. |
+| M6 — Audit | Complete | Commit `7f9935e` ("feat: complete M6 audit and security logging"), pushed to origin/main; local HEAD matches remote. All decision paths recorded; secret-redaction tests pass. |
+| M7 — Security Lab | Complete | Commit `923ddc3` ("feat: implement M7 security lab and attack simulator"), pushed to origin/main; local HEAD matches remote. 15 scenarios run (10 adversarial incl. ADV-10 detector-disabled, 5 benign). |
+| M8 — Dashboard | Complete | Commits `3652620`…`4a05527` plus `2902d31`, `1009a48` ("feat: complete M8 integrated dashboard and secure tool gateway UI", "feat: integrate Security Lab dashboard", "test: complete M8 dashboard end-to-end verification"), pushed to origin/main; local HEAD matches remote. Four sections integrated with backend. |
+| M9 — Finalization | In progress | M9.5 regression verification accepted: backend `339 passed` (`.\.venv\Scripts\python.exe -m pytest backend/tests -q`), frontend `npm ci` + `npm run build` passed, Playwright `14 passed` (`npx playwright test` across playground/policies/security_lab suites). README updated to reflect verified state. Master plan and .gitignore alignment pending owner review; checkpoint commit not yet created. |
 
 ### Decision log
 
@@ -543,6 +543,7 @@ When updating it:
 | 2026-12-27 | M3 — Final verification | Re-ran full suite, detector-only suite, and separate M1/M2 regressions; verified PI-002 fix (line-start `SYSTEM:`/`DEVELOPER:` labels matched), detector architecture/M2 integration, no M1/M2 diffs, no M4–M9 scope, no external service/LLM dependency, and Git hygiene. No implementation changes required. | Full suite `149 passed, 1 warning in 1.16s`, exit 0. Detector-only `80 passed in 0.97s`, exit 0. M1 `4 passed, 1 warning in 1.15s`, exit 0. M2 `65 passed in 0.48s`, exit 0. `git status` shows only `PROJECT_MASTER_PLAN.md` modified plus untracked `backend/app/detector/` and `backend/tests/test_detector.py`; HEAD `c97322e`; branch `main`; `git diff --check` clean. |
 | 2026-12-27 | Documentation correction | README rewrite, env config fix (pydantic-settings), Vite advisory deferred, worktree inspection. | This session |
 | 2026-12-27 | Master Plan consistency correction | Corrected current-state references: M3 documentation commit `687c14f` is HEAD; D-011 status Complete; repository structure now includes `backend/app/detector/`, `backend/tests/test_detector.py`, `backend/tests/test_config.py`; CSS choice corrected to Standard CSS (App.css); current suite total 152 passed (4 M1 + 65 M2 + 80 M3 + 3 config tests); Vite upgrade deferred (GHSA-p4f5-76q4-ffq7); worktrees preserved; no commit or push yet. | This session |
+| 2026-12-29 | M9.5 Git Hygiene & Regression Verification | Regression verified: backend `339 passed` (`.\.venv\Scripts\python.exe -m pytest backend/tests -q`, Python 3.12.10); frontend `npm ci` + `npm run build` passed (Node v24.14.1, npm 11.21.0); Playwright `14 passed` (`npx playwright test`, playground/policies/security_lab suites); `/api/health` HTTP 200; `/docs` available. Git hygiene audit complete; duplicate `PROMPTFENCE_CANONICAL_MASTER_PLAN.md` identified and retired; `.gitignore` extended with `*.err`, `*.out`, `test-results/`, `playwright-report/`; README aligned to verified state (M1–M8 complete, M9 in progress). No product code changed; no Git mutations performed. | This session |
 
 ---
 

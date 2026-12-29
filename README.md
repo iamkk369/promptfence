@@ -8,7 +8,7 @@
 | Category | AI Agent Runtime Security |
 | Architecture | FastAPI (Python 3.12) + React / TypeScript / Vite + SQLite |
 | Team | PromptFence Labs (Solo) |
-| Status | Core backend (M1–M7) complete; Dashboard shell, Overview, and Agent Playground (M8.1–M8.3) implemented; M8.4–M8.6 and M9 pending |
+| Status | M1–M7 complete; M8.1–M8.6 complete; M9 in progress |
 
 PromptFence is a developer-facing runtime security gateway for tool-using AI agents. It validates content trust provenance, detects known prompt-injection patterns as a security signal, independently authorizes every proposed tool call before execution, enforces human approval for sensitive operations, and records structured audit events in SQLite.
 
@@ -82,17 +82,17 @@ PromptFence places a single, backend-controlled **Secure Tool Gateway** between 
 - **Security contribution:** Enforces pre-execution audit commits (fail-closed on persistence failure) and surfaces explicit `audit_warning` values if post-execution logging fails.
 
 ### 7. Security Lab / Attack Simulator (`backend/app/security_lab`)
-- **What it does:** Compares a `VulnerableBaseline` against the real `ProtectedPath` across 15 deterministic scenarios: 10 adversarial (`ADV-01`–`ADV-10`, including `ADV-10` with detector disabled) and 5 benign (`BEN-01`–`BEN-05`, including a false-positive probe with security terminology). Uses isolated temporary SQLite databases and computes containment rate, baseline attack success rate, false positives, and false negatives.
+- **What it does:** Compares a `VulnerableBaseline` against the real `ProtectedPath` across 15 deterministic scenarios: 10 adversarial (`ADV-01`–`ADV-10`, including `ADV-10` with detector disabled) and 5 benign (`BEN-01`–`BEN-05`, including a false-positive probe with security terminology). Isolates each scenario's audit trail by a unique `correlation_id` against the shared audit service (no global singleton reset or approval store clearing, making concurrent runs safe) and computes containment rate, baseline attack success rate, false positives, and false negatives. Exposed over HTTP via `GET /api/security-lab/scenarios` (metadata only; raw injection payloads excluded) and `POST /api/security-lab/run`.
 - **Why it exists:** Security claims should be tested reproducibly against both attacks and legitimate requests.
 - **Security contribution:** Verifies that adversarial scenarios are contained—including when the detector is disabled—without breaking benign workflows.
 
 ### 8. Web Dashboard and Agent Playground (`frontend/src`)
-- **What it does:** Provides a React + TypeScript + Tailwind CSS dashboard with four routes:
+- **What it does:** Provides a React + TypeScript + Tailwind CSS dashboard with four implemented sections:
   - **Overview** (`/` and `/overview`): Live metrics and recent activity from `GET /api/audit/events`.
   - **Agent Playground** (`/playground`): Interactive tool invocation form connected directly to the Secure Tool Gateway, approval controls, and correlation-linked audit inspector.
-  - **Policies & Approvals** (`/policies`): Structural placeholder (pending integration).
-  - **Security Lab** (`/security-lab`): Structural placeholder (pending integration).
-- **Why it exists:** Gives developers and reviewers a visual interface to submit tool calls, inspect reason codes, test approvals, and review audit trails.
+  - **Policies & Approvals** (`/policies`): Static backend policy reference cards (from `backend/app/policy/engine.py`) and approval lookup, approve, reject, and refresh controls for known approval IDs.
+  - **Security Lab** (`/security-lab`): Loads scenario metadata from `GET /api/security-lab/scenarios`, executes the baseline-vs-protected suite via `POST /api/security-lab/run`, and renders real results and metrics without exposing raw injection payloads.
+- **Why it exists:** Gives developers and reviewers a visual interface to submit tool calls, inspect reason codes, manage approvals, run attack simulations, and review audit trails.
 - **Security contribution:** Uses real backend responses and audit records rather than simulated frontend decisions.
 
 ---
@@ -254,10 +254,10 @@ Expected response shape:
 
 | Route | Section | Status | Description |
 | --- | --- | --- | --- |
-| `/` or `/overview` | Overview | Implemented & audited (M8.2) | Loads real audit events from `GET /api/audit/events` and renders KPI metrics, recent events, and activity breakdown with loading, empty, partial, and error/retry states. |
-| `/playground` | Agent Playground | Implementation complete — owner approval pending (M8.3) | Live form for `document_reader`, `email_sender`, and `file_exporter`. Displays `GatewayResult`, `PolicyDecision`, reason code, `ApprovalPanel` (approve, reject, refresh, 20 s polling), and correlation-linked `AuditPanel`. |
-| `/policies` | Policies & Approvals | Pending placeholder | Structural placeholder only; no policy rules or approval queues are rendered yet. |
-| `/security-lab` | Security Lab | Pending placeholder | Structural placeholder only; backend M7 runner exists, but frontend integration is not yet implemented. |
+| `/` or `/overview` | Overview | Implemented | Loads real audit events from `GET /api/audit/events` and renders KPI metrics, recent events, and activity breakdown with loading, empty, partial, and error/retry states. |
+| `/playground` | Agent Playground | Implemented | Live form for `document_reader`, `email_sender`, and `file_exporter`. Displays `GatewayResult`, `PolicyDecision`, reason code, `ApprovalPanel` (approve, reject, refresh, 20 s polling), and correlation-linked `AuditPanel`. |
+| `/policies` | Policies & Approvals | Implemented | Displays static backend policy reference cards (`document_reader`, `email_sender`, `file_exporter`) matching `backend/app/policy/engine.py`, plus approval lookup by ID, approve (with matching `origin`), reject, and refresh controls against the gateway approval endpoints. |
+| `/security-lab` | Security Lab | Implemented | Loads scenario metadata from `GET /api/security-lab/scenarios` (raw injection payloads omitted), runs the full benign/adversarial suite via `POST /api/security-lab/run`, and renders baseline vs protected outcomes and aggregate metrics. |
 
 ---
 
@@ -291,6 +291,15 @@ All audit endpoints are `GET`-only. There are no API endpoints to create, modify
 | `GET` | `/api/audit/events/{event_id}` | Path: UUID `event_id` | `AuditEventRead` (`404` if missing, `422` if invalid UUID) |
 | `GET` | `/api/audit/correlation/{correlation_id}` | Path: `correlation_id`, plus same filter/pagination query params | `AuditEventList` |
 
+### Security Lab API (`backend/app/api/security_lab.py`)
+
+| Method | Path | Purpose | Response Model |
+| --- | --- | --- | --- |
+| `GET` | `/api/security-lab/scenarios` | Lists all scenario metadata and expected outcomes. Raw injection payload text (`content_text`) is intentionally excluded. | `list[ScenarioSummary]` |
+| `POST` | `/api/security-lab/run` | Runs all scenarios comparing the simulated vulnerable baseline against the real protected gateway/policy pipeline. | `LabReportResponse` |
+
+> **Note:** There are currently no backend endpoints to list policies or list all pending approvals.
+
 ---
 
 ## Testing
@@ -307,7 +316,7 @@ Frontend typecheck and production build:
 npm --prefix frontend run build
 ```
 
-Playwright end-to-end tests (requires backend running at `http://127.0.0.1:8000`; Playwright starts or reuses Vite at `http://localhost:5173`):
+Playwright end-to-end tests (requires **both** the backend running at `http://127.0.0.1:8000` and the frontend at `http://localhost:5173`; Playwright's `webServer` config starts or reuses Vite at `http://localhost:5173`):
 ```powershell
 cd frontend
 npx playwright test
@@ -317,23 +326,22 @@ npx playwright test
 
 | Suite | Status | Notes |
 | --- | --- | --- |
-| Backend (`pytest backend\tests -q`) | **339 passed**, 1 warning (`6.65s`) | Verified directly in this workspace. Covers config, health, trust boundary, detector, policy engine, gateway, approvals, audit, M6 integration, and security lab. |
-| Frontend build (`tsc --noEmit && vite build`) | **Passed** (`952ms`) | Verified directly in this workspace. |
-| Playwright (`frontend/tests/playground.spec.ts`) | **5/7 passed** | Two failing tests reported in `frontend/test-results/.last-run.json` due to strict-mode selector collisions (not 7/7 passing). |
+| Backend (`python -m pytest backend/tests`) | **339 passed** | Covers config, health, trust boundary, detector, policy engine, gateway, approvals, audit, M6 integration, and security lab (including concurrent Security Lab execution). |
+| Playwright (`npx playwright test`) | **14 passed** | Covers `playground.spec.ts` (7), `policies.spec.ts` (4), and `security_lab.spec.ts` (3). Requires both backend and frontend services. |
+| Frontend build (`npm run build` / `tsc --noEmit && vite build`) | **Passed** | TypeScript typecheck and Vite production bundle succeeded. |
 
 ---
 
 ## Security Limitations
 
-- **Rule-based detector limitations:** `PI-001`–`PI-005` use regular expressions. Obfuscation, paraphrasing, encoding, multilingual prompts, or novel techniques can evade detection.
-- **False positives and false negatives:** Benign text containing security-related terms may trigger detector rules, while sophisticated attacks may produce zero findings.
+- **Single-process MVP and in-memory approval state:** `ApprovalStore` is in-memory and protected by a single-process `threading.Lock`. Pending approvals are lost on restart and are not shared across multiple worker processes.
+- **No authentication / RBAC:** There is no user login, API key authentication, or role-based access control on backend endpoints.
+- **No automatic approval listing or policy listing endpoints:** There is no `GET /api/approvals` or `GET /api/policies` endpoint. A known `approval_id` is required to load or act on an approval in `/policies`, and policy rule cards display static reference data matching `backend/app/policy/engine.py`.
+- **Rule-based detector limitations and integration boundary:** `PI-001`–`PI-005` use regular expressions. Obfuscation, paraphrasing, encoding, multilingual prompts, or novel techniques can evade detection, while benign security-related text may trigger false positives. Additionally, the detector is currently a standalone signal module (`backend/app/detector`) and is **not** wired inline inside `POST /api/tools/invoke`; runtime enforcement relies on the trust origin checks and independent policy engine.
+- **Simulated tool execution:** `document_reader`, `email_sender`, and `file_exporter` operate on in-memory mock data. No real emails are sent, and no real file exports or arbitrary host filesystem operations occur.
+- **SQLite audit limitations:** The audit store is application-controlled SQLite (`WAL` mode, `synchronous=FULL`). It is not tamper-proof, cryptographically chained, or immutable WORM storage.
 - **Trust metadata is not authentication:** `SourceType` and `TrustLevel` are caller-supplied structured metadata validated against fixed policy; they are not cryptographic signatures or authenticated identity proofs.
-- **No complete prevention guarantee:** PromptFence demonstrates defense-in-depth containment patterns, not universal AI security.
-- **Single-process approval concurrency:** `ApprovalStore` is in-memory and protected by a single-process `threading.Lock`. Pending approvals are lost on restart and are not shared across multiple worker processes.
-- **Simulated tools only:** `document_reader`, `email_sender`, and `file_exporter` operate on in-memory mock data. No real emails are sent and no arbitrary host filesystem operations occur.
-- **No production authentication / RBAC:** There is no user login, API key auth, or role-based access control on backend endpoints.
-- **SQLite audit log is not tamper-proof:** The audit store is application-controlled SQLite, not cryptographically chained or immutable WORM evidence.
-- **Detector not yet wired inline in gateway:** The HTTP gateway enforces trust origin and independent policy evaluation directly; inline detector signal recording on `/api/tools/invoke` is not wired in the current code.
+- **No universal prevention guarantee:** PromptFence demonstrates defense-in-depth containment patterns for an MVP scope, not universal AI security or production readiness.
 - **Python-level immutability caveat:** `object.__setattr__` can bypass Pydantic frozen-model protections inside the same Python process.
 
 ---
@@ -349,19 +357,28 @@ npx playwright test
 | M5 | Secure Tool Gateway & Approval Workflow (`backend/app/gateway`) | **Complete** |
 | M6 | Audit & Security Logging (`backend/app/audit`, SQLite, read-only API) | **Complete** |
 | M7 | Security Lab / Attack Simulator (`backend/app/security_lab`) | **Complete** |
-| M8.1 | Dashboard Shell and Navigation | **Implemented** |
-| M8.2 | Overview Backend Integration (`/overview`) | **Implemented and audited** |
-| M8.3 | Agent Playground Integration (`/playground`) | **Implementation complete — owner approval pending** |
-| M8.4–M8.6 | Remaining dashboard integrations (Policies & Approvals, Security Lab UI, final dashboard polish) | **Pending** |
-| M9 | Finalization, packaging, and submission readiness | **Pending** |
+| M8.1–M8.6 | Dashboard Shell, Overview, Agent Playground, Policies & Approvals, Security Lab UI, and End-to-End Integration/Verification | **Complete** |
+| M9 | Finalization, documentation alignment, and packaging | **In progress** |
 
-The dashboard as a whole is **not** complete while M8.4–M8.6 remain pending.
+### Recent Concurrency Fix (`7070df9`)
+
+In commit `7070df9` (`fix: make security-lab protected path concurrency-safe`), `backend/app/security_lab/protected.py` was updated so `ProtectedPath.run()` no longer resets the global audit singleton to a temporary per-run SQLite database or clears the shared `ApprovalStore` and `MOCK_EXPORTS`. Instead, each scenario uses a unique `correlation_id` and queries the shared audit service directly, preventing cross-request interference during concurrent Security Lab runs. Verified by the passing backend test suite (339 passed) and Playwright E2E suite (14 passed).
 
 ---
 
-## AI Contribution Disclosure
+## AI-Assisted Development Disclosure
 
-AI-assisted planning, coding, debugging, and testing support were used during the development of PromptFence. Tool names and exact contribution details should be verified by the repository owner before final hackathon submission.
+AI tools were used during the development of PromptFence to assist with technical planning and architecture discussions, code generation and implementation, debugging and troubleshooting, test creation and verification, and documentation and README preparation. The project owner remained responsible for reviewing, testing, and approving all implementation decisions and the final codebase.
+
+The following AI tools were used:
+
+- ChatGPT
+- Kilo Code
+- Antigravity
+- Mistral Vibe
+- Cline
+
+No specific tasks are attributed to individual tools, and no contribution percentages are provided. The AI tools did not independently verify or approve the project; all final review, testing, and approval remained the responsibility of the project owner.
 
 ---
 
